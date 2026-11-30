@@ -6,7 +6,7 @@ https://overwolf.github.io/topics/integrations/login-with-overwolf
 
 ```
 django
-pyjwt (2.0.1, see cached_jwk_client for more info)
+pyjwt (2.15.1, see cached_jwk_client for more info)
 social-auth-core (e.g. 4.1.0)
 social-auth-app-django (e.g. 5.0.0)
 ```

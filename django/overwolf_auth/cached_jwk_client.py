@@ -25,11 +25,14 @@ class CachedJWKClient(PyJWKClient):
     """
     Based on https://github.com/jpadilla/pyjwt/issues/615#issuecomment-817875411
 
-    Targets pyjwt v2.0.1.
+    Targets pyjwt v2.15.1.
+
+    PyJWKClient's own JWK set cache is disabled as the key set is already
+    cached by cached_json_fetch, and clear_cache wouldn't reach it.
     """
 
     def __init__(self, uri: str):
-        super().__init__(uri)
+        super().__init__(uri, cache_jwk_set=False)
 
     def fetch_data(self) -> Any:
         return cached_json_fetch(url=self.uri)
