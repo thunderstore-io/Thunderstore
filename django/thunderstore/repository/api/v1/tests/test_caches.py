@@ -452,7 +452,7 @@ def test_serialize_listing_chunk__urls_match_models(
     ids=("part_not_embedded", "signed"),
 )
 def test_spliced_url__rejects_urls_it_cannot_splice(
-    build_url: Callable[[str], str]
+    build_url: Callable[[str], str],
 ) -> None:
     with pytest.raises(ValueError):
         _spliced_url(build_url, name=F("package__name"))

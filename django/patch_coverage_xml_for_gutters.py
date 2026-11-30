@@ -20,6 +20,7 @@ Or in one exec (no separate host step):
 This utility is listed in .coveragerc [run] omit so it is not traced and does not
 appear in coverage.xml (Codecov has no per-file pragma in Python source).
 """
+
 from __future__ import annotations
 
 import sys

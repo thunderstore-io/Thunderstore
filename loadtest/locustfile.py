@@ -2,7 +2,6 @@ from random import choice, random
 
 from locust import HttpUser, task
 
-
 BOOLS = ["deprecated", "nsfw"]
 ORDERING = ["last-updated", "most-downloaded", "newest", "top-rated"]
 QUERIES = ["character", "ror2", "unity"]

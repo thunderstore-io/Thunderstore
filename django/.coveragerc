@@ -28,6 +28,7 @@ exclude_lines =
     if settings.DEBUG
     raise AssertionError
     raise NotImplementedError
+    def .*: \.\.\.$
     if __name__ == .__main__.:
 
 
