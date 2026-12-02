@@ -58,7 +58,7 @@ def test_validate_icon_not_png_format(save_format: str) -> None:
 
     with pytest.raises(
         ValidationError,
-        match="Icon must be in png format",
+        match="Unsupported or corrupt icon, must be png",
     ):
         validate_icon(img_buffer.getvalue())
 

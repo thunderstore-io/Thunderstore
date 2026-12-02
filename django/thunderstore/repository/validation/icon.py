@@ -19,12 +19,9 @@ def validate_icon(icon_data: bytes) -> ContentFile:
         )
 
     try:
-        image = Image.open(io.BytesIO(icon_data))
+        image = Image.open(io.BytesIO(icon_data), formats=["PNG"])
     except Exception:
         raise ValidationError("Unsupported or corrupt icon, must be png")
-
-    if image.format != "PNG":
-        raise ValidationError("Icon must be in png format")
 
     if not (image.size[0] == 256 and image.size[1] == 256):
         raise ValidationError("Invalid icon dimensions, must be 256x256")
