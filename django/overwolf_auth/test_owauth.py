@@ -1,12 +1,17 @@
-from unittest.mock import patch
+import json
+from typing import Any, Dict
+from unittest.mock import Mock, patch
 
+import jwt
 import pytest
+from cryptography.hazmat.primitives.asymmetric import rsa
 from django.test import override_settings
 from jwt import PyJWKClientError
 from social_core.exceptions import AuthException  # type: ignore
 
+from overwolf_auth import cached_jwk_client
 from overwolf_auth.backends import OverwolfOAuth2, UserDetails
-from overwolf_auth.cached_jwk_client import CachedJWKClient
+from overwolf_auth.cached_jwk_client import JWKS_URL, CachedJWKClient
 
 ID_TOKEN = {
     "sub": "potato",
@@ -106,3 +111,41 @@ def test_cached_jwt_client_refetches_jwk_on_error(mocked_clear_cache) -> None:
 
     # Cached JWK client should clear the cache whenever decoding a JWT fails.
     mocked_clear_cache.call_count == 2
+
+
+def _get_jwk(private_key: rsa.RSAPrivateKey, key_id: str) -> Dict[str, Any]:
+    jwk = json.loads(jwt.algorithms.RSAAlgorithm.to_jwk(private_key.public_key()))
+    return {**jwk, "kid": key_id, "use": "sig", "alg": "RS256"}
+
+
+def _get_id_token(private_key: rsa.RSAPrivateKey, key_id: str) -> str:
+    return jwt.encode(
+        {**ID_TOKEN, "aud": "test"},
+        private_key,
+        algorithm="RS256",
+        headers={"kid": key_id},
+    )
+
+
+@override_settings(SOCIAL_AUTH_OVERWOLF_KEY="test")
+@pytest.mark.parametrize("rotated_key_id", ("old-key-id", "new-key-id"))
+def test_decode_jwt_recovers_from_key_rotation(rotated_key_id: str) -> None:
+    old_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    new_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    jwks = {"keys": [_get_jwk(old_key, "old-key-id")]}
+
+    with patch.object(
+        cached_jwk_client, "jwk_client", CachedJWKClient(JWKS_URL)
+    ), patch.object(
+        cached_jwk_client.requests, "get", return_value=Mock(json=lambda: jwks)
+    ) as mocked_get:
+        # The first decode caches the old key set.
+        token = _get_id_token(old_key, "old-key-id")
+        assert cached_jwk_client.decode_jwt(token)["sub"] == ID_TOKEN["sub"]
+        assert cached_jwk_client.decode_jwt(token)["sub"] == ID_TOKEN["sub"]
+        assert mocked_get.call_count == 1
+
+        jwks["keys"] = [_get_jwk(new_key, rotated_key_id)]
+        token = _get_id_token(new_key, rotated_key_id)
+        assert cached_jwk_client.decode_jwt(token)["sub"] == ID_TOKEN["sub"]
+        assert mocked_get.call_count == 2

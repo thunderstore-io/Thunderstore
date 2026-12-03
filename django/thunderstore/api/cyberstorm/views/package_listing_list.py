@@ -121,7 +121,7 @@ class BasePackageListAPIView(PublicCacheMixin, ListAPIView):
         # paginator itself, but that would require passing extra args,
         # which would change the methods signatures, which is icky and
         # not liked by MyPy either.
-        (previous_url, next_url) = self._get_sibling_pages()
+        previous_url, next_url = self._get_sibling_pages()
         response.data["previous"] = previous_url
         response.data["next"] = next_url
 
