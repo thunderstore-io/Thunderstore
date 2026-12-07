@@ -15,7 +15,7 @@ easy-thumbnails = "^2.9"  # This has a monkeypatch and might be a difficult upgr
 uwsgi = { version = "2.0.30", markers = "sys_platform != 'win32'" }
 # uWSGI is Unix only. Cannot install on Windows.
 social-auth-app-django = "^5.4"
-social-auth-core = "^4.4"
+social-auth-core = ">=4.4,<8.0"
 whitenoise = "^6.12"
 django-storages = { version = "^1.14", extras = ["boto3"] }
 djangorestframework = "~3.16"
