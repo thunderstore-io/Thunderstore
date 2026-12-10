@@ -3,9 +3,12 @@ from typing import Any, Dict, List
 from unittest.mock import patch
 
 import pytest
+from django.utils.dateparse import parse_datetime
 
+from thunderstore.community.factories import PackageListingFactory
 from thunderstore.community.models import PackageCategory, PackageListing
 from thunderstore.ts_analytics.kafka import KafkaTopic
+from thunderstore.ts_analytics.signals import emit_package_listing_updates
 
 
 @pytest.fixture
@@ -84,3 +87,37 @@ def test_package_listing_category_noop_emits_nothing(
         active_package_listing.categories.add(package_category)
 
     assert _get_listing_events(mock_send_kafka_message) == []
+
+
+@pytest.mark.django_db
+def test_emit_package_listing_updates(
+    package_category: PackageCategory,
+    mock_send_kafka_message,
+    django_capture_on_commit_callbacks,
+):
+    tagged = PackageListingFactory(
+        community_=package_category.community,
+        categories=[package_category],
+    )
+    untagged = PackageListingFactory(community_=package_category.community)
+    old_datetime_updated = {
+        listing.pk: listing.datetime_updated for listing in (tagged, untagged)
+    }
+
+    with django_capture_on_commit_callbacks(execute=True):
+        emit_package_listing_updates(
+            PackageListing.objects.filter(pk__in=old_datetime_updated.keys())
+        )
+
+    events = {
+        event["id"]: event for event in _get_listing_events(mock_send_kafka_message)
+    }
+    assert events.keys() == old_datetime_updated.keys()
+    assert events[tagged.pk]["categories__slug"] == [package_category.slug]
+    assert events[untagged.pk]["categories__slug"] == []
+
+    for listing in (tagged, untagged):
+        listing.refresh_from_db()
+        assert listing.datetime_updated > old_datetime_updated[listing.pk]
+        event_datetime_updated = parse_datetime(events[listing.pk]["datetime_updated"])
+        assert event_datetime_updated == listing.datetime_updated
