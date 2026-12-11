@@ -1,6 +1,8 @@
 from datetime import datetime
 from typing import List
 
+from django.db.models import QuerySet
+from django.utils import timezone
 from pydantic import BaseModel
 
 from thunderstore.community.models import Community, PackageListing
@@ -86,19 +88,40 @@ class AnalyticsEventPackageListingUpdate(BaseModel):
     review_status: str
 
 
+def _build_package_listing_update_event(
+    listing: PackageListing, category_slugs: List[str]
+) -> AnalyticsEventPackageListingUpdate:
+    return AnalyticsEventPackageListingUpdate(
+        id=listing.pk,
+        has_nsfw_content=listing.has_nsfw_content,
+        package__id=listing.package_id,
+        community__id=listing.community_id,
+        community__identifier=listing.community.identifier,
+        categories__slug=category_slugs,
+        datetime_created=listing.datetime_created,
+        datetime_updated=listing.datetime_updated,
+        review_status=listing.review_status,
+    )
+
+
 def package_listing_post_save(sender, instance: PackageListing, created, **kwargs):
-    payload = AnalyticsEventPackageListingUpdate(
-        id=instance.pk,
-        has_nsfw_content=instance.has_nsfw_content,
-        package__id=instance.package.pk,
-        community__id=instance.community.id,
-        community__identifier=instance.community.identifier,
-        categories__slug=list(instance.categories.values_list("slug", flat=True)),
-        datetime_created=instance.datetime_created,
-        datetime_updated=instance.datetime_updated,
-        review_status=instance.review_status,
+    payload = _build_package_listing_update_event(
+        instance, list(instance.categories.values_list("slug", flat=True))
     )
     _send_kafka_message_on_commit(KafkaTopic.M_PACKAGE_LISTING_UPDATE_V1, payload)
+
+
+def emit_package_listing_updates(listings: QuerySet[PackageListing]) -> None:
+    """
+    Bump datetime_updated and emit a listing event for every listing in the
+    queryset.
+    """
+    listings.update(datetime_updated=timezone.now())
+    listings = listings.select_related("community").prefetch_related("categories")
+    for listing in listings:
+        slugs = [category.slug for category in listing.categories.all()]
+        payload = _build_package_listing_update_event(listing, slugs)
+        _send_kafka_message_on_commit(KafkaTopic.M_PACKAGE_LISTING_UPDATE_V1, payload)
 
 
 def package_listing_categories_m2m_changed(
