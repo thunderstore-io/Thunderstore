@@ -47,6 +47,7 @@ KNOWN_CELERY_IDS = (
     "thunderstore.repository.tasks.log_package_like",
     "thunderstore.webhooks.tasks.process_audit_event",
     "thunderstore.ts_analytics.tasks.send_kafka_message",
+    "thunderstore.ts_analytics.tasks.emit_package_listing_events",
 )
 
 

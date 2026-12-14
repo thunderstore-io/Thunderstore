@@ -7,10 +7,15 @@ from django.db.models import Q, QuerySet
 from django.http import HttpRequest
 from django.utils.safestring import mark_safe
 
+from thunderstore.ts_analytics.tasks import emit_package_listing_events
+from thunderstore.utils.batch import batch
+
 from ..consts import PackageListingReviewStatus
 from ..forms import PackageListingAdminForm
 from ..models.community import Community
 from ..models.package_listing import PackageListing
+
+ANALYTICS_EVENT_BATCH_SIZE = 1000
 
 
 @transaction.atomic
@@ -33,6 +38,15 @@ def approve_listing(modeladmin, request, queryset: QuerySet[PackageListing]):
 approve_listing.short_description = "Approve"
 
 
+def resend_analytics_events(modeladmin, request, queryset: QuerySet[PackageListing]):
+    listing_ids = queryset.values_list("pk", flat=True)
+    for ids in batch(ANALYTICS_EVENT_BATCH_SIZE, listing_ids):
+        emit_package_listing_events.delay(ids)
+
+
+resend_analytics_events.short_description = "Resend analytics events"
+
+
 class CommunityFilter(admin.SimpleListFilter):
     title = "Community"
     parameter_name = "community"
@@ -51,6 +65,7 @@ class PackageListingAdmin(admin.ModelAdmin):
     actions = (
         approve_listing,
         reject_listing,
+        resend_analytics_events,
     )
 
     fields = (
