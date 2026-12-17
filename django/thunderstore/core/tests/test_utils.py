@@ -10,6 +10,7 @@ from thunderstore.core.utils import (
     check_validity,
     extend_update_fields_if_present,
     make_full_url,
+    parse_feature_flag,
     replace_cdn,
     safe_delay,
     safe_delay_on_commit,
@@ -254,3 +255,32 @@ def test_safe_delay_on_commit__reports_error_instead_of_raising(
     ) as mock_capture, django_capture_on_commit_callbacks(execute=True):
         safe_delay_on_commit(task, 1)
     mock_capture.assert_called_once()
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    (
+        ("True", True),
+        ("true", True),
+        ("False", False),
+        ("FALSE", False),
+        ("1", 1),
+        ("0", 0),
+        ("-5", -5),
+        ("0.25", 0.25),
+        ("Characters", "Characters"),
+        ("Yes", "Yes"),
+        ("", ""),
+        ("1.2.3", "1.2.3"),
+        ("007", "007"),
+        ("null", "null"),
+        ("[1]", "[1]"),
+        ("NaN", "NaN"),
+        ("Infinity", "Infinity"),
+        ("1e999", "1e999"),
+    ),
+)
+def test_parse_feature_flag(value: str, expected: Any) -> None:
+    result = parse_feature_flag(value)
+    assert result == expected
+    assert type(result) is type(expected)

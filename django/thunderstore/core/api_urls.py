@@ -5,6 +5,7 @@ from thunderstore.api.urls import cyberstorm_urls
 from thunderstore.community.api.experimental.urls import (
     urls as community_experimental_urls,
 )
+from thunderstore.core.api.experimental.urls import urls as core_experimental_urls
 from thunderstore.frontend.api.experimental.urls import (
     urls as frontend_experimental_urls,
 )
@@ -59,6 +60,10 @@ api_experimental_urls = [
     path(
         "",
         include(trending_experimental_urls),
+    ),
+    path(
+        "",
+        include(core_experimental_urls),
     ),
     path(
         "wiki/",
