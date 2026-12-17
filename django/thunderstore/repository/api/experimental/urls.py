@@ -30,6 +30,7 @@ from thunderstore.repository.api.experimental.views.wiki import (
 from thunderstore.social.api.experimental.views import (
     CurrentUserExperimentalApiView,
     CurrentUserRatedPackagesExperimentalApiView,
+    CurrentUserRolesExperimentalApiView,
     CurrentUserTeamPermissionsExperimentalApiView,
 )
 
@@ -43,6 +44,11 @@ urls = [
         "current-user/rated-packages/",
         CurrentUserRatedPackagesExperimentalApiView.as_view(),
         name="current-user.rated-packages",
+    ),
+    path(
+        "current-user/roles/",
+        CurrentUserRolesExperimentalApiView.as_view(),
+        name="current-user.roles",
     ),
     path(
         "current-user/permissions/team/<str:team_name>/",
