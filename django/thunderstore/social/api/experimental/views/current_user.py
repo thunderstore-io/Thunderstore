@@ -7,10 +7,12 @@ from django.utils import timezone
 from drf_yasg.utils import swagger_auto_schema
 from pydantic import BaseModel
 from rest_framework import serializers, status
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from thunderstore.account.models.user_flag import UserFlag
+from thunderstore.account.roles import get_user_roles
 from thunderstore.api.cyberstorm.views.team import TeamPermissionsMixin
 from thunderstore.core.types import UserType
 from thunderstore.repository.models import TeamMember
@@ -69,6 +71,35 @@ class CurrentUserTeamPermissionsExperimentalApiView(TeamPermissionsMixin, APIVie
         )
 
         return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class CurrentUserRolesSerializer(serializers.Serializer):
+    username = serializers.CharField()
+    roles = serializers.ListField(child=serializers.CharField())
+
+
+class CurrentUserRolesExperimentalApiView(APIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = CurrentUserRolesSerializer
+
+    @swagger_auto_schema(
+        tags=["experimental"],
+        operation_id="experimental.current-user.roles",
+        responses={
+            status.HTTP_200_OK: serializer_class,
+            status.HTTP_401_UNAUTHORIZED: "Session is missing, invalid, or expired",
+        },
+    )
+    def get(self, request):
+        serializer = self.serializer_class(
+            {
+                "username": request.user.username,
+                "roles": get_user_roles(request.user),
+            }
+        )
+        response = Response(serializer.data, status=status.HTTP_200_OK)
+        response["Cache-Control"] = "private, no-store"
+        return response
 
 
 class SocialAuthConnection(TypedDict):

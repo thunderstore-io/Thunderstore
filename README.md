@@ -221,7 +221,7 @@ the full set of supported variables.
 ### Django sessions
 
 -   `SESSION_COOKIE_DOMAIN`: If set, shares sessions across a domain and its
-    subdomains, e.g. `thunderstore.io`. For local testing use `.thunderstore.localhost`
+    subdomains, e.g. `.thunderstore.io`.
     (and ensure the `Site` objects point to `thunderstore.localhost`).
 
 ### Social auth
