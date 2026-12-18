@@ -847,6 +847,27 @@ def test_listing_by_namespace_view__returns_only_packages_listed_in_community_be
     assert result["results"][0]["name"] == expected.package.name
 
 
+@pytest.mark.django_db
+def test_listing_by_namespace_view__for_inactive_namespace__returns_404(
+    api_client: APIClient,
+    community: Community,
+    team: Team,
+) -> None:
+    namespace = team.namespaces.get()
+    PackageListingFactory(
+        community_=community,
+        package_kwargs={"namespace": namespace},
+    )
+    namespace.is_active = False
+    namespace.save()
+
+    response = api_client.get(
+        f"/api/cyberstorm/listing/{community.identifier}/{namespace.name}/",
+    )
+
+    assert response.status_code == 404
+
+
 ##############################
 # PackageDependantsListAPIView
 ##############################

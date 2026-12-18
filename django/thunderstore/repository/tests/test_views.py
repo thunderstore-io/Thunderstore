@@ -129,6 +129,31 @@ def test_package_list_search_view_get_breadcrumbs(
 
 
 @pytest.mark.django_db
+@pytest.mark.parametrize("namespace_is_active", (True, False))
+def test_package_list_by_owner_view_namespace_deactivated(
+    client,
+    active_package_listing: PackageListing,
+    community_site,
+    namespace_is_active: bool,
+):
+    owner = active_package_listing.package.owner
+    namespace = owner.get_namespace()
+    namespace.is_active = namespace_is_active
+    namespace.save()
+
+    url = reverse(
+        "communities:community:packages.list_by_owner",
+        kwargs={
+            "community_identifier": community_site.community.identifier,
+            "owner": owner.name,
+        },
+    )
+    response = client.get(url, HTTP_HOST=community_site.site.domain)
+
+    assert response.status_code == (200 if namespace_is_active else 404)
+
+
+@pytest.mark.django_db
 def test_package_detail_view(
     client, active_package_listing: PackageListing, community_site
 ):

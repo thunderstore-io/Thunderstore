@@ -273,6 +273,28 @@ def test_team_member_add_api_view__when_adding_a_member__fails_because_team_does
 
 
 @pytest.mark.django_db
+def test_team_member_add_api_view__when_adding_a_member__fails_because_team_is_inactive(
+    api_client: APIClient,
+    team: Team,
+    user: UserType,
+):
+    team_member = TeamMemberFactory(team=team, role="owner")
+    team.is_active = False
+    team.save()
+    api_client.force_authenticate(team_member.user)
+
+    response = api_client.post(
+        f"/api/cyberstorm/team/{team.name}/member/add/",
+        json.dumps({"username": user.username, "role": "owner"}),
+        content_type="application/json",
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "No Team matches the given query."
+    assert not team.members.filter(user=user).exists()
+
+
+@pytest.mark.django_db
 def test_team_member_add_api_view__when_adding_a_member__fails_because_user_is_already_in_team(
     api_client: APIClient,
     team: Team,
@@ -583,3 +605,20 @@ def test_remove_team_member_nonexistent_member(api_client, team_owner):
     response = api_client.delete(url)
 
     assert response.status_code == status.HTTP_404_NOT_FOUND
+
+
+@pytest.mark.django_db
+def test_remove_team_member_inactive_team(api_client, team_owner, user):
+    """Members of a deactivated team cannot be removed."""
+
+    team = team_owner.team
+    team.add_member(user=user, role="member")
+    team.is_active = False
+    team.save()
+    api_client.force_authenticate(team_owner.user)
+
+    url = f"/api/cyberstorm/team/{team.name}/member/{user.username}/remove/"
+    response = api_client.delete(url)
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert team.members.filter(user=user).exists()

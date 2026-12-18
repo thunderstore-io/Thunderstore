@@ -327,7 +327,10 @@ class PackageListingByNamespaceListAPIView(BasePackageListAPIView):
 
     def get_queryset(self) -> QuerySet[Package]:
         namespace_id = self.kwargs["namespace_id"]
-        namespace = get_object_or_404(Namespace, name__iexact=namespace_id)
+        namespace = get_object_or_404(
+            Namespace.objects.exclude(is_active=False),
+            name__iexact=namespace_id,
+        )
 
         community_scoped_qs = super().get_queryset()
         return community_scoped_qs.exclude(~Q(package__namespace=namespace))
