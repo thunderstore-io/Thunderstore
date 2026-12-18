@@ -1,6 +1,8 @@
+import json
+import math
 import re
 import urllib.parse
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Union
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -155,3 +157,17 @@ def replace_cdn(absolute_url: str, domain: Optional[str]):
         return parsed.geturl()
 
     return absolute_url
+
+
+def parse_feature_flag(value: str) -> Union[bool, int, float, str]:
+    if value.lower() in ("true", "false"):
+        return value.lower() == "true"
+
+    try:
+        parsed = json.loads(value)
+    except ValueError:
+        return value
+
+    if type(parsed) is int or (type(parsed) is float and math.isfinite(parsed)):
+        return parsed
+    return value

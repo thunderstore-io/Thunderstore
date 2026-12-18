@@ -11,7 +11,7 @@ import environ
 from django.http import HttpRequest
 
 from thunderstore.core.storage import S3MirrorConfig, get_storage_class_or_stub
-from thunderstore.core.utils import validate_filepath_prefix
+from thunderstore.core.utils import parse_feature_flag, validate_filepath_prefix
 from thunderstore.plugins.registry import plugin_registry
 
 try:
@@ -914,5 +914,12 @@ DOWNLOAD_METRICS_TTL_SECONDS = env.int("DOWNLOAD_METRICS_TTL_SECONDS")
 CSAT_SURVEY_ENABLED = env.bool("CSAT_SURVEY_ENABLED")
 # What dictates the chance of the CSAT questionnare being shown in the client app.
 CSAT_SURVEY_ELIGIBLE_CHANCE = env.float("CSAT_SURVEY_ELIGIBLE_CHANCE")
+
+FEATURE_FLAG_PREFIX = "FEATURE_FLAG_"
+FEATURE_FLAGS = {
+    key.removeprefix(FEATURE_FLAG_PREFIX): parse_feature_flag(value)
+    for key, value in sorted(os.environ.items())
+    if key.startswith(FEATURE_FLAG_PREFIX)
+}
 
 globals().update(plugin_registry.get_django_settings(globals()))
