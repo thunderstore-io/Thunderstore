@@ -76,3 +76,19 @@ def test_disband_team_fail_because_user_cannot_access_team(
     expected_response = {"non_field_errors": ["Must be a member to access team"]}
     assert response.status_code == 403
     assert response.json() == expected_response
+
+
+@pytest.mark.django_db
+def test_disband_team_fail_because_team_is_inactive(
+    api_client: APIClient,
+    user: UserType,
+    team: Team,
+):
+    TeamMemberFactory(team=team, user=user, role="owner")
+    team.is_active = False
+    team.save()
+    api_client.force_authenticate(user)
+    response = make_request(api_client, team.name)
+    assert response.status_code == 404
+    assert response.json() == {"detail": "No Team matches the given query."}
+    assert Team.objects.filter(name=team.name).count() == 1

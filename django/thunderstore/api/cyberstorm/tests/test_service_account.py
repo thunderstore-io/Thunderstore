@@ -233,3 +233,45 @@ def test_delete_service_account_fail_because_user_is_not_team_owner(
     assert response.status_code == 403
     assert response.json() == expected_response
     assert ServiceAccount.objects.filter(uuid=service_account.uuid).count() == 1
+
+
+@pytest.mark.django_db
+def test_create_service_account_fail_because_team_is_inactive(
+    api_client: APIClient,
+    team_owner: TeamMember,
+):
+    team = team_owner.team
+    team.is_active = False
+    team.save()
+    api_client.force_authenticate(team_owner.user)
+
+    url = get_create_service_account_url(team.name)
+    data = json.dumps({"nickname": "CoolestTeamServiceAccountName"})
+    response = api_client.post(url, data, content_type="application/json")
+    expected_response = {"detail": "No Team matches the given query."}
+
+    assert response.status_code == 404
+    assert response.json() == expected_response
+    assert ServiceAccount.objects.filter(owner=team).count() == 0
+
+
+@pytest.mark.django_db
+def test_delete_service_account_fail_because_team_is_inactive(
+    api_client: APIClient,
+    team_owner: TeamMember,
+    service_account: ServiceAccount,
+):
+    assert ServiceAccount.objects.filter(uuid=service_account.uuid).count() == 1
+
+    team = team_owner.team
+    team.is_active = False
+    team.save()
+
+    api_client.force_authenticate(team_owner.user)
+    url = get_delete_service_account_url(service_account.uuid)
+    response = api_client.delete(path=url, content_type="application/json")
+    expected_response = {"detail": "No ServiceAccount matches the given query."}
+
+    assert response.status_code == 404
+    assert response.json() == expected_response
+    assert ServiceAccount.objects.filter(uuid=service_account.uuid).count() == 1

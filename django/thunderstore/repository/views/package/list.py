@@ -20,7 +20,7 @@ from thunderstore.community.models import (
 )
 from thunderstore.frontend.url_reverse import get_community_url_reverse_args
 from thunderstore.repository.mixins import CommunityMixin
-from thunderstore.repository.models import Team, get_package_dependants
+from thunderstore.repository.models import Namespace, Team, get_package_dependants
 from thunderstore.repository.views.package._utils import get_moderatable_communities
 
 # Should be divisible by 4 and 3
@@ -385,8 +385,13 @@ class PackageListByOwnerView(PackageListSearchView):
     def cache_owner(self):
         self.owner = get_object_or_404(Team, name=self.kwargs["owner"])
 
+    def ensure_namespace_is_active(self):
+        if Namespace.objects.filter(name=self.owner.name, is_active=False).exists():
+            raise Http404()
+
     def dispatch(self, *args, **kwargs):
         self.cache_owner()
+        self.ensure_namespace_is_active()
         return super().dispatch(*args, **kwargs)
 
     def get_base_queryset(self):

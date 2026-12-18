@@ -40,13 +40,16 @@ from thunderstore.repository.services.team import (
 )
 
 
+def get_active_team_or_404(name: str) -> Team:
+    return get_object_or_404(Team.objects.exclude(is_active=False), name=name)
+
+
 class TeamPermissionsMixin:
     permission_classes = [IsAuthenticated]
 
     def _get_team_object(self) -> Team:
-        teams = Team.objects.exclude(is_active=False)
         team_identifier = self.kwargs.get("team_id") or self.kwargs.get("team_name")
-        return get_object_or_404(teams, name=team_identifier)
+        return get_active_team_or_404(team_identifier)
 
     def check_permissions(self, request: Request) -> None:
         super().check_permissions(request)
@@ -109,7 +112,7 @@ class TeamMemberAddAPIView(APIView):
         tags=["cyberstorm"],
     )
     def post(self, request, team_name, format=None):
-        team = get_object_or_404(Team, name=team_name)
+        team = get_active_team_or_404(team_name)
         serializer = CyberstormTeamAddMemberRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
@@ -139,7 +142,7 @@ class TeamMemberRemoveAPIView(APIView):
         tags=["cyberstorm"],
     )
     def delete(self, request, team_name, username):
-        team = get_object_or_404(Team, name=team_name)
+        team = get_active_team_or_404(team_name)
         member = get_object_or_404(
             TeamMember.objects.real_users().select_related("user"),
             team=team,
@@ -171,7 +174,7 @@ class DisbandTeamAPIView(APIView):
         responses={status.HTTP_204_NO_CONTENT: ""},
     )
     def delete(self, request, *args, **kwargs):
-        team = get_object_or_404(Team, name=kwargs["team_name"])
+        team = get_active_team_or_404(kwargs["team_name"])
         disband_team(agent=request.user, team=team)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -189,7 +192,7 @@ class CreateServiceAccountAPIView(APIView):
         serializer = CyberstormCreateServiceAccountSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        team = get_object_or_404(Team, name=kwargs["team_name"])
+        team = get_active_team_or_404(kwargs["team_name"])
 
         service_account, token = create_service_account(
             agent=request.user,
@@ -216,7 +219,10 @@ class DeleteServiceAccountAPIView(APIView):
         responses={status.HTTP_204_NO_CONTENT: ""},
     )
     def delete(self, request, *args, **kwargs):
-        service_account = get_object_or_404(ServiceAccount, uuid=kwargs["uuid"])
+        service_account = get_object_or_404(
+            ServiceAccount.objects.exclude(owner__is_active=False),
+            uuid=kwargs["uuid"],
+        )
         delete_service_account(agent=request.user, service_account=service_account)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -234,7 +240,7 @@ class UpdateTeamAPIView(APIView):
         deprecated=True,
     )
     def patch(self, request, team_name, *args, **kwargs):
-        team = get_object_or_404(Team.objects.exclude(is_active=False), name=team_name)
+        team = get_active_team_or_404(team_name)
 
         serializer = self.serializer_class(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -259,7 +265,7 @@ class TeamSettingsAPIView(APIView):
         responses={status.HTTP_200_OK: CyberstormTeamSerializer},
     )
     def get(self, request, team_name, *args, **kwargs):
-        team = get_object_or_404(Team.objects.exclude(is_active=False), name=team_name)
+        team = get_active_team_or_404(team_name)
 
         team.ensure_user_can_access(request.user)
 
@@ -273,7 +279,7 @@ class TeamSettingsAPIView(APIView):
         responses={status.HTTP_200_OK: CyberstormTeamSerializer},
     )
     def patch(self, request, team_name, *args, **kwargs):
-        team = get_object_or_404(Team.objects.exclude(is_active=False), name=team_name)
+        team = get_active_team_or_404(team_name)
 
         serializer = CyberstormTeamUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
@@ -301,7 +307,7 @@ class UpdateTeamMemberAPIView(APIView):
     )
     def patch(self, request, *args, **kwargs):
         team_member = get_object_or_404(
-            TeamMember.objects.real_users(),
+            TeamMember.objects.real_users().exclude(team__is_active=False),
             team__name=self.kwargs["team_name"],
             user__username=self.kwargs["team_member"],
         )

@@ -193,3 +193,25 @@ def test_update_team_members_fails_last_owner(
 
     assert response.status_code == 400
     assert TeamMember.objects.get(pk=last_owner.pk).role == "owner"
+
+
+@pytest.mark.django_db
+def test_update_team_member_fails_team_is_inactive(
+    api_client: APIClient,
+    user: UserType,
+    team: Team,
+):
+    TeamMemberFactory(team=team, user=user, role="owner")
+    just_a_member = TeamMemberFactory(team=team, role="owner")
+    team.is_active = False
+    team.save()
+    api_client.force_authenticate(user)
+
+    data = {"role": "member"}
+    team_member = just_a_member.user.username
+    response = make_request(api_client, team.name, team_member, data)
+    response_json = response.json()
+
+    assert response.status_code == 404
+    assert response_json["detail"] == "No TeamMember matches the given query."
+    assert TeamMember.objects.get(pk=just_a_member.pk).role == "owner"
